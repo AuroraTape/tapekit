@@ -117,9 +117,10 @@ def test_fwupdate_yes(tmp_path, capsys):
     device = FirmwareDrive()
     status, out, err = fwupdate(["--yes", "--chunk-size", "256"], device, capsys, tmp_path)
     assert (status, err) == (0, "")
-    assert out.splitlines()[-1] == (
-        "The drive now reports level KAJ8, load ID A1700D81, RU name AJEFAX81."
-    )
+    assert out.splitlines()[-2:] == [
+        "The drive now reports level KAJ8, load ID A1700D81, RU name AJEFAX81.",
+        "It may still restart to activate the firmware. Leave it powered on until it has.",
+    ]
     assert device.level == b"KAJ8"
     assert device.opcodes().count(0x3B) == 4
 

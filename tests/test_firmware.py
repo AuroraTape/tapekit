@@ -119,6 +119,15 @@ def test_cartridge_loaded():
         check_no_cartridge(opened(device))
 
 
+def test_cartridge_in_the_drive_but_not_loaded():
+    device = FirmwareDrive()
+    # INITIALIZING COMMAND REQUIRED: what a drive answers after an unload that
+    # left the cartridge in it.
+    device.cartridge = Result(CHECK_CONDITION, sense=fixed_sense(NOT_READY, 0x04, 0x02))
+    with pytest.raises(FirmwareError, match="a cartridge is in the drive; take it out"):
+        check_no_cartridge(opened(device))
+
+
 def test_cartridge_state_unknown():
     device = FirmwareDrive()
     # LOGICAL UNIT IS IN PROCESS OF BECOMING READY: a cartridge may be loading.

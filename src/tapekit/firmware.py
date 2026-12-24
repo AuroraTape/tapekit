@@ -16,6 +16,12 @@ behaves while it activates the new firmware. After the last piece this module
 waits until the drive answers INQUIRY with the firmware level of the image,
 reopening the device when the transport loses it.
 
+Known problem: that wait ends too early. An LTO-6 drive reported the new level
+in the Firmware Designation page as soon as it had saved the image, and
+restarted only after that. The update had returned by then. Until the wait
+follows the restart, the caller has to let the drive finish restarting before
+using it.
+
 An update that stops halfway can leave a drive unusable. Before sending
 anything, the update checks that the image fits the drive and that no
 cartridge is loaded.
@@ -41,6 +47,9 @@ VPD_FIRMWARE_DESIGNATION = 0x03
 _HEADER_LEN = 32
 _OFFSET_BOUNDARY = 4  # the offset boundary of the firmware buffer is 0x02
 _ASC_MEDIUM_NOT_PRESENT = 0x3A
+# INITIALIZING COMMAND REQUIRED: a cartridge is in the drive but not loaded,
+# as after an unload that left it in the drive.
+_ASC_ASCQ_CARTRIDGE_NOT_LOADED = (0x04, 0x02)
 _UNIT_ATTENTION_RETRIES = 5
 
 
@@ -134,9 +143,19 @@ def check_no_cartridge(transport: Transport) -> None:
                 and e.sense.asc == _ASC_MEDIUM_NOT_PRESENT
             ):
                 return
+            if (
+                e.sense is not None
+                and e.sense.key == NOT_READY
+                and (e.sense.asc, e.sense.ascq) == _ASC_ASCQ_CARTRIDGE_NOT_LOADED
+            ):
+                raise FirmwareError(
+                    "a cartridge is in the drive; take it out before updating the firmware"
+                ) from e
             break
         else:
-            raise FirmwareError("a cartridge is loaded; unload it before updating the firmware")
+            raise FirmwareError(
+                "a cartridge is loaded; unload it and take it out before updating the firmware"
+            )
     raise FirmwareError(f"cannot tell that no cartridge is in the drive: {error}")
 
 
@@ -212,6 +231,9 @@ def wait_for_level(
 
     The transport is left open on the drive. Raises FirmwareError when the
     level does not appear within ``wait`` seconds.
+
+    The drive may not have restarted yet when this returns: see the known
+    problem in the module docstring.
     """
     deadline = clock() + wait
     seen = "the drive did not answer"

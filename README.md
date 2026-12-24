@@ -16,9 +16,9 @@ The package is at an early stage. It currently has:
 
 - `tapekit fwupdate`: updates the firmware of an IBM tape drive.
 
-On a real drive, the macOS transport and `tapekit dump` have been run once,
-against an IBM LTO-6 drive (ULTRIUM-TD6) on an Intel Mac. `tapekit fwupdate`
-has only been tested against the fake transport.
+On a real drive, the macOS transport, `tapekit dump`, and `tapekit fwupdate`
+have each been run once, against an IBM LTO-6 drive (ULTRIUM-TD6) on an Intel
+Mac. The firmware update took that drive from J450 to KAJ8.
 
 A transport for Linux (SG_IO) is planned.
 
@@ -56,6 +56,15 @@ fwupdate` first checks that:
 `--check` stops after these checks. Without it, the command asks for
 confirmation, sends the image, and waits until the drive reports the new
 firmware level. Do not power off the drive while it runs.
+
+Known problem: the command returns before the drive has restarted. The LTO-6
+drive reported the new level as soon as it had saved the image, and restarted
+after the command had returned. Leave the drive powered on and connected until
+it has restarted. In that run, sending the image and waiting took 87 seconds.
+
+`tapekit list` reads the firmware level from the I/O Registry of macOS, which
+keeps the level from when the host found the drive. It showed J450 after the
+update while the drive itself answered KAJ8.
 
 ## Development
 

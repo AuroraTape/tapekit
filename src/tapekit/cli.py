@@ -66,6 +66,7 @@ def _fwupdate(args: argparse.Namespace, transport: Transport) -> int:
         transport, args.device, image, plan, chunk_size=args.chunk_size, progress=progress
     )
     print(f"The drive now reports {after}.")
+    print("It may still restart to activate the firmware. Leave it powered on until it has.")
     return 0
 
 
