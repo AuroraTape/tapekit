@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tapekit"
+version = "0.0.1"
+description = "SCSI tape drive access from Python, and small tools built on it"
+readme = "README.md"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+# Rocky Linux 9 ships Python 3.9.
+requires-python = ">=3.9"
+dependencies = []
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: System :: Hardware",
+]
+
+[project.scripts]
+tapekit = "tapekit.cli:main"
+
+[project.urls]
+Repository = "https://github.com/AuroraTape/tapekit"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/native", "/hatch_build.py"]
+
+# Compiles the IOKit library on macOS. See hatch_build.py.
+[tool.hatch.build.targets.wheel.hooks.custom]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
