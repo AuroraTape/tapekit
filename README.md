@@ -20,9 +20,14 @@ On a real drive, the macOS transport, `tapekit dump`, and `tapekit fwupdate`
 have each been run once, against an IBM LTO-6 drive (ULTRIUM-TD6) on an Intel
 Mac. The firmware update took that drive from J450 to KAJ8.
 
-The Linux transport has not been run against a real drive. It has sent
-INQUIRY and TEST UNIT READY to a tape drive emulated by the tgt iSCSI target,
-on Linux 7.0 (x86-64).
+The Linux transport has been run against an IBM LTO-6 drive (ULTRIUM-TD6,
+firmware KAJ8) behind a QLogic QLE2562 Fibre Channel adapter, on Linux 7.0
+(x86-64). `tapekit dump` saved a forced dump and, in a later run, a dump the
+drive was keeping. `tapekit fwupdate --check` passed its checks against an
+image of the level the drive already had, with `--allow-same-level`. No
+firmware has been written from Linux. The adapter reported a limit of 256 KiB
+for one transfer, which is below the 512 KiB that `tapekit dump` asks for by
+default.
 
 On macOS, building the package compiles a small C library with `cc`, so the
 Xcode command line tools must be installed.
