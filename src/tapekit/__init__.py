@@ -3,7 +3,7 @@
 
 from importlib.metadata import PackageNotFoundError, version
 
-from .errors import ResponseError, ScsiError, TapekitError, TransportError
+from .errors import ResponseError, ScsiError, TapekitError, TransportError, UnsupportedError
 from .sense import Sense, parse_sense
 from .transport import DeviceInfo, Direction, Result, Transport
 
@@ -22,5 +22,6 @@ __all__ = [
     "TapekitError",
     "Transport",
     "TransportError",
+    "UnsupportedError",
     "parse_sense",
 ]

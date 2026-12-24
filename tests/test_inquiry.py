@@ -1,46 +1,11 @@
 # SPDX-License-Identifier: BSD-3-Clause
 import pytest
+from drives import Drive, standard_data, vpd_page
 
 from tapekit import ResponseError, Result, ScsiError
 from tapekit.commands import inquiry as inq
 from tapekit.fake import FakeDevice, FakeTransport
-from tapekit.sense import ILLEGAL_REQUEST, fixed_sense
-from tapekit.transport import BUSY, CHECK_CONDITION
-
-
-def standard_data(vendor=b"IBM", product=b"ULTRIUM-HH5", revision=b"H976", device_type=0x01):
-    data = bytearray(70)
-    data[0] = device_type
-    data[1] = 0x80  # removable medium
-    data[2] = 0x06  # SPC-4
-    data[3] = 0x02  # response data format
-    data[4] = len(data) - 5  # additional length
-    data[8:16] = vendor.ljust(8)
-    data[16:32] = product.ljust(16)
-    data[32:36] = revision.ljust(4)
-    return bytes(data)
-
-
-def vpd_page(page, body):
-    return bytes([0x01, page]) + len(body).to_bytes(2, "big") + body
-
-
-class Drive(FakeDevice):
-    """Answers INQUIRY the way a drive does: by the EVPD bit and the page code."""
-
-    def __init__(self, standard=None, pages=None):
-        super().__init__()
-        self.standard = standard_data() if standard is None else standard
-        self.pages = pages or {}
-        self.on(inq.OPCODE, self.inquiry)
-
-    def inquiry(self, cdb, data_out):
-        if not cdb[1] & 0x01:
-            return self.standard
-        if cdb[2] in self.pages:
-            return self.pages[cdb[2]]
-        # INVALID FIELD IN CDB
-        return Result(CHECK_CONDITION, sense=fixed_sense(ILLEGAL_REQUEST, 0x24, 0x00))
+from tapekit.transport import BUSY
 
 
 def opened(device):

@@ -34,3 +34,7 @@ class ScsiError(TapekitError):
 
 class ResponseError(TapekitError):
     """The device returned GOOD status with data that cannot be interpreted."""
+
+
+class UnsupportedError(TapekitError):
+    """The device is not one that the requested operation is written for."""

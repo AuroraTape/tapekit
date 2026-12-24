@@ -20,6 +20,9 @@ classifiers = [
     "Topic :: System :: Hardware",
 ]
 
+[project.scripts]
+tapekit = "tapekit.cli:main"
+
 [project.urls]
 Repository = "https://github.com/AuroraTape/tapekit"
 
