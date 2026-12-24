@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """Fake drives shared by the tests. All of their data is synthetic."""
 
-from tapekit import Result
+from tapekit import Result, TransportError
 from tapekit.fake import FakeDevice
-from tapekit.sense import ILLEGAL_REQUEST, fixed_sense
+from tapekit.sense import HARDWARE_ERROR, ILLEGAL_REQUEST, NOT_READY, UNIT_ATTENTION, fixed_sense
 from tapekit.transport import CHECK_CONDITION
 
 INVALID_FIELD_IN_CDB = Result(CHECK_CONDITION, sense=fixed_sense(ILLEGAL_REQUEST, 0x24, 0x00))
@@ -101,3 +101,89 @@ class IBMDrive(Drive):
 
     def opcodes(self):
         return [call.cdb[0] for call in self.calls]
+
+
+def firmware_image(level=b"KAJ8", load_id=0xA1700D81, ru_name="AJEFAX81", size=1000):
+    """A synthetic image with the header of Annex C and a counting body."""
+    data = bytearray(index % 251 for index in range(size))
+    data[4:8] = size.to_bytes(4, "big")
+    data[8:12] = load_id.to_bytes(4, "big")
+    data[12:16] = level
+    data[16:24] = bytes(8)
+    data[24:32] = ru_name.encode("cp037")
+    return bytes(data)
+
+
+class FirmwareDrive(IBMDrive):
+    """A drive that takes a firmware image and restarts with its level.
+
+    ``cartridge`` is None for an empty drive, or the Result that TEST UNIT
+    READY returns. After the last piece of an image the drive does not answer
+    ``offline`` commands, as while it restarts. ``on_restart`` is called when
+    it starts answering again.
+    """
+
+    def __init__(self, level=b"J450", load_id=0xA1700D81, ru_name="AJEFAX81", offline=0, **kwargs):
+        super().__init__(standard=standard_data(product=b"ULTRIUM-TD6", revision=level), **kwargs)
+        self.level = level
+        self.load_id = load_id
+        self.ru_name = ru_name
+        self.cartridge = None
+        self.unit_attentions = 0
+        self.offline = offline
+        self.on_restart = None
+        self.received = bytearray()
+        self._pending = None
+        self._down = 0
+        self.on(0x00, self.test_unit_ready)
+        self.on(0x3B, self.write_buffer)
+
+    def handle(self, call):
+        if self._down:
+            self.calls.append(call)
+            self._down -= 1
+            if not self._down:
+                self._restart()
+            raise TransportError("the device is not responding")
+        return super().handle(call)
+
+    def _restart(self):
+        self.level = self._pending
+        self._pending = None
+        if self.on_restart:
+            self.on_restart()
+
+    def inquiry(self, cdb, data_out):
+        if not cdb[1] & 0x01:
+            data = bytearray(self.standard)
+            data[32:36] = self.level
+            return bytes(data)
+        if cdb[2] == 0x03:
+            body = bytes(4) + self.load_id.to_bytes(4, "big") + self.level + bytes(8)
+            return vpd_page(0x03, body + self.ru_name.encode("cp037") + bytes(5))
+        return super().inquiry(cdb, data_out)
+
+    def test_unit_ready(self, cdb, data_out):
+        if self.unit_attentions:
+            self.unit_attentions -= 1
+            return Result(CHECK_CONDITION, sense=fixed_sense(UNIT_ATTENTION, 0x29, 0x00))
+        if self.cartridge is not None:
+            return self.cartridge
+        return Result(CHECK_CONDITION, sense=fixed_sense(NOT_READY, 0x3A, 0x00))
+
+    def write_buffer(self, cdb, data_out):
+        offset = int.from_bytes(cdb[3:6], "big")
+        if cdb[1] != 0x07 or offset != len(self.received) or offset % 4:
+            return INVALID_FIELD_IN_CDB
+        self.received += data_out
+        if len(self.received) < int.from_bytes(self.received[4:8], "big"):
+            return b""
+        if int.from_bytes(self.received[8:12], "big") != self.load_id:
+            # BAD MICROCODE DETECTED
+            return Result(CHECK_CONDITION, sense=fixed_sense(HARDWARE_ERROR, 0x82, 0x83))
+        self._pending = bytes(self.received[12:16])
+        if self.offline:
+            self._down = self.offline
+        else:
+            self._restart()
+        return b""

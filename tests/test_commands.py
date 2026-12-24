@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: BSD-3-Clause
-"""READ BUFFER, SEND DIAGNOSTIC, and REQUEST SENSE."""
+"""The commands other than INQUIRY."""
 
 import pytest
 
 from tapekit import ResponseError, ScsiError
-from tapekit.commands import read_buffer, request_sense, send_diagnostic
+from tapekit.commands import read_buffer, request_sense, send_diagnostic, write_buffer
+from tapekit.commands import test_unit_ready as tur
 from tapekit.fake import FakeDevice, FakeTransport
 
 
@@ -105,3 +106,35 @@ def test_request_sense(device, transport):
     assert device.calls == [(bytes([0x03, 0, 0, 0, 96, 0]), b"", 96, request_sense.TIMEOUT)]
     with pytest.raises(ValueError):
         request_sense.build_cdb(256)
+
+
+def test_write_buffer(device, transport):
+    device.on(0x3B, b"")
+    write_buffer.write_buffer(transport, 0x07, 0x00, 0x010000, b"\xaa" * 8)
+    assert device.calls == [
+        (
+            bytes([0x3B, 0x07, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x08, 0x00]),
+            b"\xaa" * 8,
+            0,
+            write_buffer.TIMEOUT,
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    "args", [(0x20, 0, 0, 0), (7, 0x100, 0, 0), (7, 0, 0x1000000, 0), (7, 0, 0, 0x1000000)]
+)
+def test_write_buffer_cdb_rejects_bad_arguments(args):
+    with pytest.raises(ValueError):
+        write_buffer.build_cdb(*args)
+
+
+def test_test_unit_ready(device, transport):
+    device.on(0x00, b"")
+    tur.test_unit_ready(transport)
+    assert device.calls == [(bytes(6), b"", 0, tur.TIMEOUT)]
+
+
+def test_test_unit_ready_not_ready(transport):
+    with pytest.raises(ScsiError, match="^TEST UNIT READY failed"):
+        tur.test_unit_ready(transport)

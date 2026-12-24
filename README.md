@@ -14,10 +14,13 @@ The package is at an early stage. It currently has:
 
 - `tapekit dump`: saves the drive dumps of an IBM tape drive.
 
-On a real drive, the macOS transport and `tapekit dump` have been run once,
-against an IBM LTO-6 drive (ULTRIUM-TD6) on an Intel Mac.
+- `tapekit fwupdate`: updates the firmware of an IBM tape drive.
 
-A transport for Linux (SG_IO) and a firmware update tool are planned.
+On a real drive, the macOS transport and `tapekit dump` have been run once,
+against an IBM LTO-6 drive (ULTRIUM-TD6) on an Intel Mac. `tapekit fwupdate`
+has only been tested against the fake transport.
+
+A transport for Linux (SG_IO) is planned.
 
 On macOS, building the package compiles a small C library with `cc`, so the
 Xcode command line tools must be installed.
@@ -34,6 +37,25 @@ tapekit dump tape0 -o /var/tmp
 under the same name ending in `_f.dmp`. Forcing a dump replaces the one in the
 drive, which is why the existing dump is saved first. `--no-force` saves only
 the existing dump.
+
+## Updating drive firmware
+
+```sh
+tapekit fwupdate tape0 LTO6_KAJ8.fcp_fh.fmrz --check
+tapekit fwupdate tape0 LTO6_KAJ8.fcp_fh.fmrz
+```
+
+An update that is interrupted can leave the drive unusable, so `tapekit
+fwupdate` first checks that:
+
+- the LOAD ID and the RU name in the image header are those of the drive, which
+  means the image is for its hardware level,
+- the drive does not already have the firmware level of the image, and
+- no cartridge is in the drive.
+
+`--check` stops after these checks. Without it, the command asks for
+confirmation, sends the image, and waits until the drive reports the new
+firmware level. Do not power off the drive while it runs.
 
 ## Development
 

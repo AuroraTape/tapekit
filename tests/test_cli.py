@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 import pytest
-from drives import Drive, IBMDrive, standard_data
+from drives import Drive, FirmwareDrive, IBMDrive, firmware_image, standard_data
 
 from tapekit import __version__
 from tapekit.cli import main
@@ -93,3 +93,94 @@ def test_dump_reports_the_first_file_when_the_forced_dump_fails(tmp_path, capsys
     (path,) = tmp_path.iterdir()
     assert (status, out) == (1, f"{path}\n")
     assert err.startswith("tapekit: SEND DIAGNOSTIC failed: CHECK CONDITION")
+
+
+def fwupdate(argv, device, capsys, tmp_path, image=None):
+    path = tmp_path / "LTO6_KAJ8.fcp_fh.fmrz"
+    path.write_bytes(firmware_image() if image is None else image)
+    return run(["fwupdate", "tape0", str(path), *argv], device, capsys)
+
+
+def test_fwupdate_check_writes_nothing(tmp_path, capsys):
+    device = FirmwareDrive()
+    status, out, err = fwupdate(["--check"], device, capsys, tmp_path)
+    assert (status, err) == (0, "")
+    assert out.splitlines() == [
+        "drive:  ULTRIUM-TD6 1068000073, level J450, load ID A1700D81, RU name AJEFAX81",
+        "image:  LTO6_KAJ8.fcp_fh.fmrz, level KAJ8, load ID A1700D81, RU name AJEFAX81",
+        "The image fits the drive and no cartridge is loaded. Nothing was written.",
+    ]
+    assert 0x3B not in device.opcodes()
+
+
+def test_fwupdate_yes(tmp_path, capsys):
+    device = FirmwareDrive()
+    status, out, err = fwupdate(["--yes", "--chunk-size", "256"], device, capsys, tmp_path)
+    assert (status, err) == (0, "")
+    assert out.splitlines()[-1] == (
+        "The drive now reports level KAJ8, load ID A1700D81, RU name AJEFAX81."
+    )
+    assert device.level == b"KAJ8"
+    assert device.opcodes().count(0x3B) == 4
+
+
+def test_fwupdate_without_a_terminal_needs_yes(tmp_path, capsys):
+    device = FirmwareDrive()
+    status, out, err = fwupdate([], device, capsys, tmp_path)
+    assert status == 1
+    assert "without --yes" in err
+    assert 0x3B not in device.opcodes()
+
+
+@pytest.mark.parametrize("answer, written", [("y", True), ("yes", True), ("", False), ("n", False)])
+def test_fwupdate_asks_on_a_terminal(tmp_path, capsys, monkeypatch, answer, written):
+    device = FirmwareDrive()
+    prompts = []
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda prompt: prompts.append(prompt) or answer)
+    status, out, err = fwupdate([], device, capsys, tmp_path)
+    assert prompts == ["Write firmware level KAJ8 to drive 1068000073? [y/N] "]
+    assert (status == 0, 0x3B in device.opcodes()) == (written, written)
+
+
+def test_fwupdate_wrong_image(tmp_path, capsys):
+    device = FirmwareDrive()
+    image = firmware_image(load_id=0xA1700D83, ru_name="AJEFAX83")
+    status, out, err = fwupdate(["--yes"], device, capsys, tmp_path, image=image)
+    assert (status, out) == (1, "")
+    assert err.startswith("tapekit: the image is for another drive")
+    assert 0x3B not in device.opcodes()
+
+
+def test_fwupdate_same_level(tmp_path, capsys):
+    device = FirmwareDrive(level=b"KAJ8")
+    status, out, err = fwupdate(["--yes"], device, capsys, tmp_path)
+    assert (status, err) == (1, "tapekit: the drive already has firmware level KAJ8\n")
+    status, out, err = fwupdate(["--yes", "--allow-same-level"], device, capsys, tmp_path)
+    assert status == 0
+    assert 0x3B in device.opcodes()
+
+
+def test_fwupdate_cartridge_loaded(tmp_path, capsys):
+    device = FirmwareDrive()
+    device.cartridge = b""
+    status, out, err = fwupdate(["--yes"], device, capsys, tmp_path)
+    assert (status, out) == (1, "")
+    assert "a cartridge is loaded" in err
+    assert 0x3B not in device.opcodes()
+
+
+def test_fwupdate_damaged_image_is_refused_before_opening_the_drive(tmp_path, capsys):
+    device = FirmwareDrive()
+    status, out, err = fwupdate(["--yes"], device, capsys, tmp_path, image=firmware_image()[:-4])
+    assert (status, out) == (1, "")
+    assert "damaged or is not a firmware image" in err
+    assert device.calls == []
+
+
+def test_fwupdate_missing_image(tmp_path, capsys):
+    device = FirmwareDrive()
+    status, out, err = run(["fwupdate", "tape0", str(tmp_path / "none")], device, capsys)
+    assert status == 1
+    assert "No such file" in err
+    assert device.calls == []

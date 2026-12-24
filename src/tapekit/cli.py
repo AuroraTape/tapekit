@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Callable
 
-from . import __version__
+from . import __version__, firmware
 from .dump import CHUNK_SIZE, take_dumps
 from .errors import TapekitError
 from .system import system_transport
@@ -35,6 +35,37 @@ def _dump(args: argparse.Namespace, transport: Transport) -> int:
         saved += 1
     if not saved:
         print("tapekit: the drive is keeping no dump, and none was forced", file=sys.stderr)
+    return 0
+
+
+def _fwupdate(args: argparse.Namespace, transport: Transport) -> int:
+    image = firmware.parse_image(args.image.read_bytes())
+    transport.open(args.device)
+    plan = firmware.check_update(transport, image, allow_same_level=args.allow_same_level)
+    print(f"drive:  {plan.product} {plan.serial}, {plan.drive}")
+    print(f"image:  {args.image.name}, {plan.image}")
+    if args.check:
+        print("The image fits the drive and no cartridge is loaded. Nothing was written.")
+        return 0
+    if not args.yes:
+        if not sys.stdin.isatty():
+            print("tapekit: not updating without --yes when there is no terminal", file=sys.stderr)
+            return 1
+        prompt = f"Write firmware level {plan.image.level} to drive {plan.serial}? [y/N] "
+        if input(prompt).strip().lower() not in ("y", "yes"):
+            print("Nothing was written.")
+            return 1
+
+    print("Sending the image. Do not power off the drive or disconnect it.")
+
+    def progress(done: int, total: int) -> None:
+        if sys.stdout.isatty():
+            print(f"\r{done} of {total} bytes", end="\n" if done == total else "", flush=True)
+
+    after = firmware.update_firmware(
+        transport, args.device, image, plan, chunk_size=args.chunk_size, progress=progress
+    )
+    print(f"The drive now reports {after}.")
     return 0
 
 
@@ -72,6 +103,35 @@ def _parser() -> argparse.ArgumentParser:
         help="the most to read in one command (default: %(default)s)",
     )
     dump.set_defaults(func=_dump)
+
+    fwupdate = commands.add_parser(
+        "fwupdate",
+        help="update the firmware of an IBM tape drive",
+        description=(
+            "Write a firmware image to the drive and wait until the drive reports the new level. "
+            "The image has to be for the hardware level of the drive, and the drive has to be "
+            "empty. An update that is interrupted can leave the drive unusable."
+        ),
+    )
+    fwupdate.add_argument("device", help="device name, as printed by 'tapekit list'")
+    fwupdate.add_argument("image", type=Path, help="firmware image file")
+    fwupdate.add_argument(
+        "--check", action="store_true", help="run the checks and stop before writing anything"
+    )
+    fwupdate.add_argument("-y", "--yes", action="store_true", help="do not ask before writing")
+    fwupdate.add_argument(
+        "--allow-same-level",
+        action="store_true",
+        help="write the image even when the drive already has its firmware level",
+    )
+    fwupdate.add_argument(
+        "--chunk-size",
+        type=int,
+        default=firmware.CHUNK_SIZE,
+        metavar="BYTES",
+        help="the most to send in one command (default: %(default)s)",
+    )
+    fwupdate.set_defaults(func=_fwupdate)
     return parser
 
 
