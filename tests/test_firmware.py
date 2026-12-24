@@ -171,6 +171,15 @@ def test_send_image_in_pieces_at_increasing_offsets():
     assert {call.timeout for call in device.calls} == {write_buffer.TIMEOUT}
 
 
+def test_send_image_keeps_to_the_transfer_limit_of_the_transport():
+    device = FirmwareDrive()
+    transport = opened(device)
+    transport.max_transfer = 600
+    send_image(transport, IMAGE)
+    assert writes(device) == [(0, 600), (600, 400)]
+    assert bytes(device.received) == IMAGE.data
+
+
 def test_send_image_rounds_the_chunk_to_the_offset_boundary():
     device = FirmwareDrive()
     send_image(opened(device), IMAGE, chunk_size=402)

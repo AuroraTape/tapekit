@@ -112,4 +112,5 @@ def inquiry_vpd(transport: Transport, page: int, *, timeout: float = TIMEOUT) ->
 
 def unit_serial_number(transport: Transport, *, timeout: float = TIMEOUT) -> str:
     """Return the serial number from the Unit Serial Number VPD page."""
-    return _text(inquiry_vpd(transport, VPD_UNIT_SERIAL_NUMBER, timeout=timeout))
+    # SPC right-aligns the serial number, so the padding can come before it.
+    return _text(inquiry_vpd(transport, VPD_UNIT_SERIAL_NUMBER, timeout=timeout)).lstrip(" ")

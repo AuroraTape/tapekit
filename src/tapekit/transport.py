@@ -63,6 +63,10 @@ class Transport(abc.ABC):
     manager that closes the device on exit.
     """
 
+    # The most bytes the host can transfer in one command to the open device.
+    # None when the transport does not know of a limit.
+    max_transfer: int | None = None
+
     @abc.abstractmethod
     def enumerate(self) -> list[DeviceInfo]:
         """List the devices this transport can open."""

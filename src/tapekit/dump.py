@@ -78,9 +78,13 @@ def read_dump(
 ) -> int:
     """Read the dump buffer into ``out`` and return the number of bytes written.
 
-    ``chunk_size`` is the most to ask for in one READ BUFFER. Lower it when
-    the host cannot transfer the default in one command.
+    ``chunk_size`` is the most to ask for in one READ BUFFER. It is lowered to
+    what the transport says the host can transfer in one command. Lower it by
+    hand when the host cannot transfer the default and the transport does not
+    know.
     """
+    if transport.max_transfer is not None:
+        chunk_size = min(chunk_size, transport.max_transfer)
     descriptor = read_buffer.read_descriptor(transport, buffer_id)
     size = descriptor.size
     if size == 0:

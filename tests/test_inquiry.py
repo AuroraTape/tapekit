@@ -123,3 +123,5 @@ def test_inquiry_vpd_bad_response(data, message):
 def test_unit_serial_number():
     device = Drive(pages={0x80: vpd_page(0x80, b"1068000073  ")})
     assert inq.unit_serial_number(opened(device)) == "1068000073"
+    device = Drive(pages={0x80: vpd_page(0x80, b"      beaf11")})
+    assert inq.unit_serial_number(opened(device)) == "beaf11"

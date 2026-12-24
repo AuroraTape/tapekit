@@ -10,20 +10,36 @@ The package is at an early stage. It currently has:
 - `tapekit.fake`: a transport that answers from Python handlers, for testing
   command sequences without a drive.
 - `tapekit.macos`: the transport for macOS, over IOKit.
+- `tapekit.linux`: the transport for Linux, over the SG_IO ioctl of the sg
+  driver.
 - `tapekit.commands.inquiry`: INQUIRY, including vital product data pages.
-
 - `tapekit dump`: saves the drive dumps of an IBM tape drive.
-
 - `tapekit fwupdate`: updates the firmware of an IBM tape drive.
 
 On a real drive, the macOS transport, `tapekit dump`, and `tapekit fwupdate`
 have each been run once, against an IBM LTO-6 drive (ULTRIUM-TD6) on an Intel
 Mac. The firmware update took that drive from J450 to KAJ8.
 
-A transport for Linux (SG_IO) is planned.
+The Linux transport has not been run against a real drive. It has sent
+INQUIRY and TEST UNIT READY to a tape drive emulated by the tgt iSCSI target,
+on Linux 7.0 (x86-64).
 
 On macOS, building the package compiles a small C library with `cc`, so the
 Xcode command line tools must be installed.
+
+## Device names
+
+`tapekit list` prints the tape drives and the medium changers with the names
+the other commands take. The names depend on the operating system:
+
+- macOS: `tape0`, `changer0`, and so on, in the order of the I/O Registry.
+- Linux: the sg node, such as `/dev/sg3`. Opening it needs read and write
+  permission on the node, which usually means running as root.
+
+Both transports open the device for exclusive access, and fail when another
+process, such as a mounted altfs, has it. On Linux this covers the sg node
+only. A process that uses the drive through its st node (`/dev/nst0`) is not
+noticed.
 
 ## Taking a drive dump
 
@@ -64,7 +80,8 @@ it has restarted. In that run, sending the image and waiting took 87 seconds.
 
 `tapekit list` reads the firmware level from the I/O Registry of macOS, which
 keeps the level from when the host found the drive. It showed J450 after the
-update while the drive itself answered KAJ8.
+update while the drive itself answered KAJ8. On Linux the level comes from
+sysfs, which also keeps what the host read when it found the drive.
 
 ## Development
 

@@ -172,7 +172,12 @@ def send_image(
     TransportError on the last piece is not raised, because the drive may
     restart before its answer arrives: the caller finds out by waiting for the
     new level.
+
+    ``chunk_size`` is the most to send in one WRITE BUFFER. It is lowered to
+    what the transport says the host can transfer in one command.
     """
+    if transport.max_transfer is not None:
+        chunk_size = min(chunk_size, transport.max_transfer)
     chunk_size -= chunk_size % _OFFSET_BOUNDARY
     if chunk_size <= 0:
         raise ValueError(f"chunk size is smaller than {_OFFSET_BOUNDARY} bytes")

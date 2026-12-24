@@ -66,6 +66,16 @@ def test_read_dump_in_chunks():
     assert read_offsets(device) == [(0, 4096), (4096, 4096), (8192, 2048)]
 
 
+def test_read_dump_keeps_to_the_transfer_limit_of_the_transport():
+    device = IBMDrive(dump=KEPT)
+    transport = opened(device)
+    transport.max_transfer = 8192
+    out = io.BytesIO()
+    read_dump(transport, 0x01, out)
+    assert out.getvalue() == KEPT
+    assert read_offsets(device) == [(0, 8192), (8192, 2048)]
+
+
 def test_read_dump_rounds_the_chunk_to_the_offset_boundary():
     device = IBMDrive(dump=KEPT)
     out = io.BytesIO()

@@ -15,4 +15,8 @@ def system_transport() -> Transport:
         from .macos import IOKitTransport
 
         return IOKitTransport()
+    if sys.platform.startswith("linux"):
+        from .linux import SGTransport
+
+        return SGTransport()
     raise TransportError(f"tapekit has no transport for {sys.platform} yet")
