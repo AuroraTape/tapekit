@@ -9,10 +9,15 @@ The package is at an early stage. It currently has:
   the SCSI status, the data, and the sense data.
 - `tapekit.fake`: a transport that answers from Python handlers, for testing
   command sequences without a drive.
+- `tapekit.macos`: the transport for macOS, over IOKit. It has not been run
+  against a drive yet.
 - `tapekit.commands.inquiry`: INQUIRY, including vital product data pages.
 
-Transports for Linux (SG_IO) and macOS (IOKit), a drive dump tool, and a
-firmware update tool are planned.
+A transport for Linux (SG_IO), a drive dump tool, and a firmware update tool
+are planned.
+
+On macOS, building the package compiles a small C library with `cc`, so the
+Xcode command line tools must be installed.
 
 ## Development
 

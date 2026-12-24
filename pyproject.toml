@@ -23,6 +23,12 @@ classifiers = [
 [project.urls]
 Repository = "https://github.com/AuroraTape/tapekit"
 
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/native", "/hatch_build.py"]
+
+# Compiles the IOKit library on macOS. See hatch_build.py.
+[tool.hatch.build.targets.wheel.hooks.custom]
+
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]
 
