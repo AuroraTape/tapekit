@@ -1,3 +1,4 @@
+# Copyright 2026, Aurora Tape Project contributors. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 """The sg transport against a stand-in for the ioctl, and what Linux shows without a drive."""
 

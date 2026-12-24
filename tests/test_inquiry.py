@@ -1,3 +1,4 @@
+# Copyright 2026, Aurora Tape Project contributors. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 import pytest
 from drives import Drive, standard_data, vpd_page

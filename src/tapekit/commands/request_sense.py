@@ -1,3 +1,4 @@
+# Copyright 2026, Aurora Tape Project contributors. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 """REQUEST SENSE (0x03): ask for sense data as the data of a command.
 

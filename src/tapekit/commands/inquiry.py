@@ -1,3 +1,4 @@
+# Copyright 2026, Aurora Tape Project contributors. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 """INQUIRY (0x12): standard inquiry data and vital product data pages."""
 

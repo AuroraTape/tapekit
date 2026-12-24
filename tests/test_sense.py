@@ -1,3 +1,4 @@
+# Copyright 2026, Aurora Tape Project contributors. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 from tapekit.sense import ILLEGAL_REQUEST, UNIT_ATTENTION, fixed_sense, parse_sense
 
