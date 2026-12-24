@@ -25,9 +25,9 @@ firmware KAJ8) behind a QLogic QLE2562 Fibre Channel adapter, on Linux 7.0
 (x86-64). `tapekit dump` saved a forced dump and, in a later run, a dump the
 drive was keeping. `tapekit fwupdate --check` passed its checks against an
 image of the level the drive already had, with `--allow-same-level`. No
-firmware has been written from Linux. The adapter reported a limit of 256 KiB
-for one transfer, which is below the 512 KiB that `tapekit dump` asks for by
-default.
+firmware has been written from Linux. The adapter was attached through
+Thunderbolt, and on that path the kernel limited one transfer to 256 KiB,
+which is below the 512 KiB that `tapekit dump` asks for by default.
 
 On macOS, building the package compiles a small C library with `cc`, so the
 Xcode command line tools must be installed.
