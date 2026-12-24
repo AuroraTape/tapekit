@@ -27,7 +27,7 @@ tapekit = "tapekit.cli:main"
 Repository = "https://github.com/AuroraTape/tapekit"
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/native", "/hatch_build.py"]
+include = ["/src", "/tests", "/native", "/ci", "/hatch_build.py"]
 
 # Compiles the IOKit library on macOS. See hatch_build.py.
 [tool.hatch.build.targets.wheel.hooks.custom]

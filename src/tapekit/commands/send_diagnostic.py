@@ -1,3 +1,4 @@
+# Copyright 2026, Aurora Tape Project contributors. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 """SEND DIAGNOSTIC (0x1D) with a parameter list."""
 

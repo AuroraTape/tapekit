@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+
+  test:
+    name: test (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Rocky Linux 9 ships Python 3.9.
+          - { os: ubuntu-latest, python: "3.9" }
+          - { os: ubuntu-latest, python: "3.12" }
+          # Builds the IOKit library. One version, because macOS minutes cost more.
+          - { os: macos-latest, python: "3.12" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run --python ${{ matrix.python }} pytest -v -rs
+
+  # Sends real SG_IO commands to a tape drive that the tgt iSCSI target
+  # emulates inside the runner. No physical drive is involved.
+  sg-emulated-drive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+      - name: Attach an emulated tape drive
+        run: sudo ci/emulated-tape.sh
+      - name: Find its sg node
+        run: |
+          uv run tapekit list
+          node=$(uv run tapekit list | awk -F'\t' '/IET VIRTUAL-TAPE/ { print $1; exit }')
+          test -n "$node"
+          sudo chmod a+rw "$node"
+          echo "TAPEKIT_TEST_EMULATED_TAPE=$node" >> "$GITHUB_ENV"
+      - run: uv run pytest -v -rs tests/test_linux_emulated.py
