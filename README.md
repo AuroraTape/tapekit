@@ -29,71 +29,31 @@ firmware has been written from Linux. The adapter was attached through
 Thunderbolt, and on that path the kernel limited one transfer to 256 KiB,
 which is below the 512 KiB that `tapekit dump` asks for by default.
 
-On macOS, building the package compiles a small C library with `cc`, so the
-Xcode command line tools must be installed.
-
-## Device names
-
-`tapekit list` prints the tape drives and the medium changers with the names
-the other commands take. The names depend on the operating system:
-
-- macOS: `tape0`, `changer0`, and so on, in the order of the I/O Registry.
-- Linux: the sg node, such as `/dev/sg3`. Opening it needs read and write
-  permission on the node, which usually means running as root.
-
-Both transports open the device for exclusive access, and fail when another
-process, such as a mounted altfs, has it. On Linux this covers the sg node
-only. A process that uses the drive through its st node (`/dev/nst0`) is not
-noticed.
-
-## Taking a drive dump
+## Quick start
 
 ```sh
-tapekit list
-tapekit dump tape0 -o /var/tmp
+git clone https://github.com/AuroraTape/tapekit.git
+cd tapekit
+uv sync
+uv run tapekit list
 ```
 
-`tapekit dump` saves the dump the drive is keeping, if it has one, as
-`tapekit_<serial>_<date>_<time>.dmp`. It then forces a new dump and saves it
-under the same name ending in `_f.dmp`. Forcing a dump replaces the one in the
-drive, which is why the existing dump is saved first. `--no-force` saves only
-the existing dump.
+`tapekit list` prints the tape drives and the medium changers the host has
+found, and sends nothing to them. On macOS, `uv sync` compiles a small C
+library with `cc`, so the Xcode command line tools must be installed.
 
-## Updating drive firmware
+## Documentation
 
-```sh
-tapekit fwupdate tape0 LTO6_KAJ8.fcp_fh.fmrz --check
-tapekit fwupdate tape0 LTO6_KAJ8.fcp_fh.fmrz
-```
+- [Building and installing](docs/building.md): requirements, the source
+  tree, the tests, and building packages.
+- [Using the tapekit command](docs/usage.md): device names and access,
+  `tapekit dump`, `tapekit fwupdate`, and their known problems.
+- [Using tapekit from the Python prompt](docs/interactive.md): opening a
+  drive by hand, reading sense data, and sending a CDB of your own.
 
-An update that is interrupted can leave the drive unusable, so `tapekit
-fwupdate` first checks that:
-
-- the LOAD ID and the RU name in the image header are those of the drive, which
-  means the image is for its hardware level,
-- the drive does not already have the firmware level of the image, and
-- no cartridge is in the drive.
-
-`--check` stops after these checks. Without it, the command asks for
-confirmation, sends the image, and waits until the drive reports the new
-firmware level. Do not power off the drive while it runs.
-
-Known problem: the command returns before the drive has restarted. The LTO-6
-drive reported the new level as soon as it had saved the image, and restarted
-after the command had returned. Leave the drive powered on and connected until
-it has restarted. In that run, sending the image and waiting took 87 seconds.
-
-`tapekit list` reads the firmware level from the I/O Registry of macOS, which
-keeps the level from when the host found the drive. It showed J450 after the
-update while the drive itself answered KAJ8. On Linux the level comes from
-sysfs, which also keeps what the host read when it found the drive.
-
-## Development
-
-```sh
-uv run pytest
-uv run ruff check
-```
+`tapekit fwupdate` has a known problem: it returns before the drive has
+restarted. Read [its section](docs/usage.md#updating-drive-firmware) before
+updating a drive.
 
 ## License
 
