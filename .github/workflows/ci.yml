@@ -31,7 +31,8 @@ jobs:
           # Rocky Linux 9 ships Python 3.9.
           - { os: ubuntu-latest, python: "3.9" }
           - { os: ubuntu-latest, python: "3.12" }
-          # Builds the IOKit library. One version, because macOS minutes cost more.
+          # Builds the IOKit library.
+          - { os: macos-latest, python: "3.9" }
           - { os: macos-latest, python: "3.12" }
     steps:
       - uses: actions/checkout@v4
